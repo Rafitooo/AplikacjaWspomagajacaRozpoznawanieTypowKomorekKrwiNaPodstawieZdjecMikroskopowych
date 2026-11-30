@@ -5,6 +5,7 @@ body {
     margin: 0;
     padding: 0;
 }
+
 .container {
     max-width: 1500px;
     margin: 24px auto;
@@ -13,6 +14,7 @@ body {
     border-radius: 0;
     box-shadow: none;
 }
+
 h1 {
     color: #1D4E89;
     text-align: left;
@@ -20,18 +22,21 @@ h1 {
     padding: 0;
     margin: 0;
 }
+
 .split-layout {
     display: flex;
     justify-content: space-between;
     margin-top: 30px;
     gap: 20px;
 }
+
 .column {
     width: 48%;
     display: flex;
     flex-direction: column;
     align-items: center;
 }
+
 .image-box {
     width: 100%;
     height: 450px;
@@ -45,12 +50,14 @@ h1 {
     overflow: hidden;
     padding: 0;
 }
+
 .image-box img {
     width: 100%;
     height: 100%;
     object-fit: contain;
     display: block;
 }
+
 .button {
     background-color: #2864B4;
     color: white;
@@ -61,12 +68,15 @@ h1 {
     font-size: 14px;
     text-align: center;
 }
+
 .button:hover {
     background-color: #1B4D8B;
 }
+
 input[type="file"] {
     display: none;
 }
+
 .app-header {
     background: white;
     padding: 18px 28px;
@@ -76,40 +86,49 @@ input[type="file"] {
     align-items: center;
     gap: 20px;
 }
+
 .app-header h1 {
     font-size: 23px;
 }
+
 .app-header p {
     color: #64748B;
     font-size: 13px;
     margin: 5px 0 0;
 }
+
 .app-header nav {
     display: flex;
     gap: 8px;
 }
+
 .app-header nav a {
     padding: 10px 15px;
     color: #344054;
     border-radius: 8px;
     text-decoration: none;
 }
+
 .app-header nav a.active,
 .app-header nav a:hover {
     background: #E9F1FD;
     color: #1D4E89;
 }
+
 .lab-layout,
 .dev-layout {
     display: grid;
     gap: 18px;
 }
+
 .lab-layout {
     grid-template-columns: 260px minmax(0, 1fr) 335px;
 }
+
 .dev-layout {
     grid-template-columns: 260px minmax(0, 1fr) 255px;
 }
+
 .panel {
     min-width: 0;
     padding: 22px;
@@ -117,28 +136,35 @@ input[type="file"] {
     border: 1px solid #DFE5EF;
     border-radius: 12px;
 }
+
 .panel h2 {
     font-size: 18px;
     margin: 0 0 20px;
 }
+
 .panel h3 {
     font-size: 15px;
     margin-top: 24px;
 }
+
 .hint {
     color: #64748B;
     font-size: 13px;
 }
+
 .panel label {
     display: inline-block;
     margin-bottom: 8px;
 }
+
 .panel .button {
     margin-bottom: 8px;
 }
+
 .panel button.button {
     font-family: inherit;
 }
+
 .panel select {
     width: 100%;
     padding: 10px;
@@ -147,10 +173,12 @@ input[type="file"] {
     border-radius: 8px;
     background: white;
 }
+
 .history-list {
     max-height: 480px;
     overflow-y: auto;
 }
+
 .history-item {
     display: block;
     margin-bottom: 8px;
@@ -160,49 +188,60 @@ input[type="file"] {
     color: #273449;
     text-decoration: none;
 }
+
 .history-item:hover {
     background: #E9F1FD;
 }
+
 .history-item small {
     display: block;
     color: #64748B;
     margin-top: 5px;
 }
+
 .preview-panel {
     text-align: center;
 }
+
 .preview-panel .image-box {
     max-width: 100%;
 }
+
 .image-box img {
     transition: transform 0.15s;
 }
+
 .zoom-buttons {
     display: flex;
     justify-content: center;
     gap: 10px;
     margin-top: 18px;
 }
+
 .result-box {
     background: #ECF3FE;
     border-radius: 10px;
     padding: 15px;
 }
+
 .result-box h3 {
     color: #1D4E89;
     font-size: 21px;
     margin: 8px 0;
 }
+
 .panel details {
     margin: 22px 0;
     padding: 13px;
     border: 1px solid #DFE5EF;
     border-radius: 8px;
 }
+
 .panel summary {
     cursor: pointer;
     font-weight: 600;
 }
+
 .probability-label {
     display: flex;
     justify-content: space-between;
@@ -210,27 +249,32 @@ input[type="file"] {
     font-size: 12px;
     margin: 12px 0 5px;
 }
+
 .probability-bar {
     height: 9px;
     background: #E6ECF4;
     border-radius: 7px;
     overflow: hidden;
 }
+
 .probability-bar div {
     height: 100%;
     background: #377ACC;
 }
+
 .correction {
     padding: 10px;
     background: #E8F5EC;
     border-radius: 8px;
 }
+
 .tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 7px;
     margin-bottom: 24px;
 }
+
 .tabs a {
     padding: 9px 11px;
     border-radius: 7px;
@@ -239,46 +283,55 @@ input[type="file"] {
     text-decoration: none;
     font-size: 13px;
 }
+
 .tabs a.active,
 .tabs a:hover {
     background: #D7E7FA;
 }
+
 .metrics-row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     gap: 12px;
     margin: 20px 0;
 }
+
 .metric {
     padding: 15px;
     background: #EFF5FC;
     border-radius: 9px;
     font-size: 13px;
 }
+
 .metric strong {
     display: block;
     color: #1D4E89;
     font-size: 21px;
     margin-top: 7px;
 }
+
 table {
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
     margin: 15px 0;
 }
+
 th,
 td {
     padding: 10px;
     text-align: left;
     border-bottom: 1px solid #E4E9F1;
 }
+
 th {
     background: #F3F6FA;
 }
+
 .table-scroll {
     overflow-x: auto;
 }
+
 .distribution-row {
     display: grid;
     grid-template-columns: 45px minmax(0, 1fr) 60px;
@@ -287,24 +340,28 @@ th {
     margin-bottom: 12px;
     font-size: 13px;
 }
+
 .chart-image {
     display: block;
     width: 100%;
     height: auto;
     margin: 20px auto;
 }
+
 .class-summary {
     margin-top: 24px;
     padding: 12px;
     background: #EFF5FC;
     border-radius: 8px;
 }
+
 footer {
     padding: 20px;
     color: #64748B;
     text-align: center;
     font-size: 12px;
 }
+
 @media (max-width: 1100px) {
     .lab-layout,
     .dev-layout {
@@ -315,5 +372,402 @@ footer {
     }
     .image-box {
         height: 350px;
+    }
+}
+
+.lab-tab-bar {
+    margin-top: 18px;
+    margin-bottom: 0;
+}
+
+.lab-section-tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid #DFE5EF;
+}
+
+.lab-section-tabs a {
+    display: block;
+    padding: 12px 18px;
+    color: #344054;
+    text-decoration: none;
+    border-radius: 8px 8px 0 0;
+}
+
+.lab-section-tabs a.active,
+.lab-section-tabs a:hover {
+    color: #1D4E89;
+    background: #E9F1FD;
+    font-weight: 600;
+}
+
+.dataset-container {
+    margin-top: 18px;
+}
+
+.dataset-heading {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.dataset-heading h2 {
+    margin-bottom: 6px;
+}
+
+.dataset-total {
+    flex: 0 0 auto;
+    color: #64748B;
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+.dataset-filters {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(135px, 1fr));
+    gap: 12px;
+    align-items: end;
+    padding: 18px;
+    background: #F6F8FC;
+    border-radius: 10px;
+    margin: 20px 0;
+}
+
+.dataset-filters label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.dataset-filters input,
+.dataset-filters select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    background: white;
+    font: inherit;
+    font-size: 13px;
+}
+
+.dataset-filters .button {
+    margin-bottom: 0;
+}
+
+.dataset-clear {
+    color: #1D4E89;
+    font-size: 13px;
+    text-align: center;
+    padding: 10px;
+    text-decoration: none;
+}
+
+.dataset-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 15px;
+    margin: 15px 0 22px;
+}
+
+.dataset-actions form,
+.dataset-actions button {
+    margin: 0;
+}
+
+.dataset-ready {
+    color: #237045;
+    font-size: 13px;
+}
+
+.dataset-error {
+    color: #B42318;
+    font-size: 13px;
+}
+
+.dataset-notice {
+    color: #754B00;
+    background: #FFF5DA;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.dataset-grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(175px, 1fr)
+    );
+    gap: 15px;
+    margin: 18px 0;
+}
+
+.dataset-card {
+    display: block;
+    background: white;
+    border: 1px solid #DFE5EF;
+    border-radius: 10px;
+    padding: 0;
+    overflow: hidden;
+    text-align: left;
+    font-family: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.dataset-card:hover,
+.dataset-card:focus-visible {
+    outline: 2px solid #2864B4;
+}
+
+.dataset-card img {
+    display: block;
+    width: 100%;
+    height: 165px;
+    object-fit: cover;
+    background: #F3F6FA;
+}
+
+.dataset-card-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    padding: 10px;
+    font-size: 13px;
+}
+
+.dataset-card-info small {
+    display: block;
+    width: 100%;
+    color: #64748B;
+}
+
+.dataset-chip {
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 5px;
+    padding: 3px 5px;
+}
+
+.dataset-chip.correct {
+    color: #1A6842;
+    background: #E8F5EC;
+}
+
+.dataset-chip.incorrect {
+    color: #A3261C;
+    background: #FDEAE8;
+}
+
+.dataset-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    margin: 22px 0;
+    font-size: 13px;
+}
+
+.dataset-pagination a {
+    color: #1D4E89;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.dataset-dialog {
+    width: min(650px, 90vw);
+    max-height: 90vh;
+    padding: 22px;
+    border: 1px solid #DFE5EF;
+    border-radius: 12px;
+    color: #273449;
+    background: white;
+}
+
+.dataset-dialog::backdrop {
+    background: rgba(16, 24, 40, 0.62);
+}
+
+.dataset-dialog img {
+    width: 100%;
+    max-height: 50vh;
+    object-fit: contain;
+    background: #F6F8FC;
+}
+
+.dataset-dialog h3 {
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+}
+
+.dataset-close {
+    float: right;
+    margin-bottom: 8px;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    background: white;
+    cursor: pointer;
+    font-size: 22px;
+}
+@media (max-width: 1200px) {
+    .dataset-filters {
+        grid-template-columns: repeat(
+            3,
+            minmax(0, 1fr)
+        );
+    }
+}
+@media (max-width: 650px) {
+    .dataset-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .dataset-heading {
+        display: block;
+    }
+
+    .dataset-grid {
+        grid-template-columns: repeat(
+            2,
+            minmax(0, 1fr)
+        );
+    }
+
+    .dataset-card img {
+        height: 140px;
+    }
+}
+
+
+.dataset-grid-scroll {
+    height: min(68vh, 750px);
+    min-height: 350px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border: 1px solid #DFE5EF;
+    border-radius: 10px;
+    padding: 12px;
+    scrollbar-gutter: stable;
+}
+
+.dataset-grid-scroll .dataset-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+.dataset-grid-scroll .dataset-card {
+    min-width: 0;
+    width: 100%;
+}
+
+.dataset-loading {
+    padding: 12px;
+    text-align: center;
+    font-size: 13px;
+    color: #64748B;
+}
+
+
+.dataset-filters {
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    align-items: end;
+}
+
+.dataset-filters > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.dataset-filters label {
+    line-height: 18px;
+    min-height: 18px;
+}
+
+.dataset-filters select,
+.dataset-filters input[type="search"] {
+    box-sizing: border-box;
+    height: 42px;
+    margin: 0;
+}
+
+.dataset-filters .button {
+    align-self: end;
+    min-height: 42px;
+}
+
+.dataset-clear {
+    align-self: end;
+}
+
+@media (max-width: 1250px) {
+    .dataset-grid-scroll .dataset-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .dataset-grid-scroll .dataset-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .dataset-grid-scroll .dataset-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.dataset-filters {
+    grid-template-columns:
+        repeat(6, minmax(0, 1fr))
+        minmax(190px, 1.6fr);
+    gap: 10px;
+}
+
+.dataset-filters > .dataset-filter-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    min-width: 0;
+}
+
+.dataset-filter-actions .button {
+    margin: 0;
+    min-height: 42px;
+    white-space: nowrap;
+}
+
+.dataset-filter-actions .dataset-clear {
+    padding: 0;
+    margin: 0;
+    align-self: center;
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+@media (max-width: 1150px) {
+    .dataset-filters {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .dataset-filter-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 650px) {
+    .dataset-filters {
+        grid-template-columns: 1fr;
     }
 }

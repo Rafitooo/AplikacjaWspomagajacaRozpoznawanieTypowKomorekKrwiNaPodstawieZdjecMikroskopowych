@@ -17,8 +17,322 @@
             <a class="active" href="{{ url_for('home') }}">Laboratorium</a>
             <a href="{{ url_for('developer') }}">Deweloper</a>
         </nav>
+    
     </header>
+
+    <!-- Zakładki laboratorium -->
+    <div class="container lab-tab-bar">
+        <nav class="lab-section-tabs" aria-label="Zakładki laboratorium">
+            <a class="{% if browser_tab != 'dataset' %}active{% endif %}"
+               href="{{ url_for('home') }}">
+                Analiza obrazu
+            </a>
+            <a class="{% if browser_tab == 'dataset' %}active{% endif %}"
+               href="{{ url_for('dataset_view') }}">
+                Przegląd zbioru
+            </a>
+        </nav>
+    </div>
+
+    {% if browser_tab == 'dataset' %}
+
+    <!-- Przegląd zbioru -->
+    <div class="container dataset-container">
+        <section class="panel">
+
+            <div class="dataset-heading">
+                <div>
+                    <h2>Przegląd zbioru WBCBench2026</h2>
+                    <p class="hint">
+                        Przeglądaj zdjęcia i sprawdzaj poprawność
+                        klasyfikacji dla wybranego modelu.
+                    </p>
+                </div>
+                <div class="dataset-total">
+                    {{ browser.filtered_total }} z
+                    {{ browser.total }} obrazów
+                </div>
+            </div>
+
+            <!-- Filtry -->
+            <form method="get"
+                  action="{{ url_for('dataset_view') }}"
+                  class="dataset-filters">
+
+                {% if browser.split != 'train' %}
+                    <div>
+                        <label for="datasetModel">Model</label>
+                        <select id="datasetModel" name="model">
+                            {% for name in models %}
+                                <option value="{{ name }}"
+                                    {% if browser.model == name %}selected{% endif %}>
+                                    {{ name|upper }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% else %}
+                    <input type="hidden" name="model" value="{{ browser.model }}">
+                {% endif %}
+
+                <div>
+                    <label for="datasetSplit">Zbiór</label>
+                    <select id="datasetSplit" name="split">
+                        <option value="train"
+                            {% if browser.split == 'train' %}selected{% endif %}>
+                            Treningowy 
+                        </option>
+                        <option value="val"
+                            {% if browser.split == 'val' %}selected{% endif %}>
+                            Walidacyjny
+                        </option>
+                        <option value="test"
+                            {% if browser.split == 'test' %}selected{% endif %}>
+                            Testowy
+                        </option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="datasetActual">
+                        Rzeczywista klasa
+                    </label>
+                    <select id="datasetActual" name="actual">
+                        <option value="all">Wszystkie</option>
+                        {% for code in classes %}
+                            <option value="{{ code }}"
+                                {% if browser.actual == code %}selected{% endif %}>
+                                {{ code }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {% if browser.split != 'train' %}
+                <div>
+                    <label for="datasetPredicted">
+                        Przewidziana klasa
+                    </label>
+                    <select id="datasetPredicted" name="predicted">
+                        <option value="all">Wszystkie</option>
+                        {% for code in classes %}
+                            <option value="{{ code }}"
+                                {% if browser.predicted == code %}selected{% endif %}>
+                                {{ code }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="datasetStatus">Wynik</label>
+                    <select id="datasetStatus" name="status">
+                        <option value="all"
+                            {% if browser.status == 'all' %}selected{% endif %}>
+                            Wszystkie
+                        </option>
+                        <option value="correct"
+                            {% if browser.status == 'correct' %}selected{% endif %}>
+                            Poprawne
+                        </option>
+                        <option value="incorrect"
+                            {% if browser.status == 'incorrect' %}selected{% endif %}>
+                            Błędne
+                        </option>
+                    </select>
+                </div>
+
+                {% endif %}
+
+                <div>
+                    <label for="datasetSearch">
+                        Nazwa pliku
+                    </label>
+                    <input id="datasetSearch"
+                           type="search"
+                           name="search"
+                           value="{{ browser.search }}"
+                           placeholder="Szukaj zdjęcia">
+                </div>
+
+                <div class="dataset-filter-actions">
+                    <button class="button" type="submit">
+                        Filtruj
+                    </button>
+
+                    <a class="dataset-clear"
+                    href="{{ url_for('dataset_view', model=browser.model, split=browser.split) }}">
+                        Wyczyść filtry
+                    </a>
+                </div>
+            </form>
+
+            <!-- Obliczanie predykcji -->
+            {% if not browser.data_exists %}
+
+                <p class="dataset-notice">
+                    Nie znaleziono folderu
+                    data/wbcbench/{{ browser.split }}.
+                </p>
+
+            {% elif browser.split == 'train' %}
+                <p class="hint">
+                    Zbiór treningowy - tylko podgląd zdjęć.
+                    Nie obliczamy ani nie wyświetlamy tu predykcji modeli.
+                </p>
+            {% elif not browser.checkpoint_exists %}
+                <p class="dataset-notice">
+                    Brak zapisanego modelu
+                    {{ browser.model|upper }}.
+                </p>
+            {% else %}
+
+                <div class="dataset-actions">
+
+                    {% if browser.has_predictions %}
+                        <span class="dataset-ready">
+                            Predykcje dla tego modelu i zbioru
+                            są dostępne.
+                        </span>
+                    {% else %}
+                        <span class="hint">
+                            Oblicz predykcje, aby sprawdzić
+                            poprawne i błędne rozpoznania.
+                        </span>
+                    {% endif %}
+
+                    {% if browser.job.status == 'running' %}
+                        <span id="datasetProgress"
+                              data-progress-url="{{ url_for('dataset_progress', model=browser.model, split=browser.split) }}">
+                            Trwa obliczanie:
+                            {{ browser.job.done }}/{{ browser.job.total }}
+                        </span>
+                    {% elif browser.job.status == 'error' %}
+                        <span class="dataset-error">
+                            Błąd: {{ browser.job.error }}
+                        </span>
+                    {% endif %}
+
+                    {% if browser.job.status != 'running' %}
+                        <form method="post"
+                              action="{{ url_for('dataset_calculate') }}">
+                            <input type="hidden"
+                                   name="model"
+                                   value="{{ browser.model }}">
+                            <input type="hidden"
+                                   name="split"
+                                   value="{{ browser.split }}">
+
+                            <button class="button" type="submit">
+                                {{ 'Przelicz predykcje' if browser.has_predictions else 'Oblicz predykcje' }}
+                            </button>
+                        </form>
+                    {% endif %}
+
+                </div>
+            {% endif %}
+
+            {% if browser.split != 'train' and not browser.has_predictions
+                and (browser.status != 'all'
+                    or browser.predicted != 'all') %}
+                <p class="dataset-notice">
+                    Najpierw oblicz predykcje,
+                    aby zastosować te filtry.
+                </p>
+            {% endif %}
+            
+            <!-- Galeria -->
+            <div class="dataset-grid-scroll" id="datasetGallery"
+                data-split="{{ browser.split }}"
+                data-total="{{ browser.filtered_total }}"
+                data-next-offset="{{ browser.images|length }}"
+                data-items-url="{{ url_for('dataset_items', model=browser.model, split=browser.split, actual=browser.actual, predicted=browser.predicted, status=browser.status, search=browser.search) }}">
+
+                <div class="dataset-grid" id="datasetGrid">
+                    {% for item in browser.images %}
+                        <button type="button" class="dataset-card"
+                                data-split="{{ browser.split }}"
+                                data-src="{{ url_for('dataset_image', split=item.source_split|default(browser.split), label=item.label, filename=item.filename) }}"
+                                data-filename="{{ item.filename }}"
+                                data-actual="{{ item.label }}"
+                                data-predicted="{{ item.predicted|default('', true) }}"
+                                data-confidence="{{ item.confidence|default('', true) }}"
+                                data-top3='{{ item.top3|default([])|tojson }}'
+                                onclick="openDatasetPreview(this)">
+
+                            <img loading="lazy"
+                                src="{{ url_for('dataset_image', split=item.source_split|default(browser.split), label=item.label, filename=item.filename) }}"
+                                alt="Komórka {{ item.label }}">
+
+                            <span class="dataset-card-info">
+                                <strong>{{ item.label }}</strong>
+
+                                {% if browser.has_predictions %}
+                                    <span class="dataset-chip {{ 'correct' if item.correct else 'incorrect' }}">
+                                        {{ 'Poprawne' if item.correct else 'Błędne' }}
+                                    </span>
+                                    <small>
+                                        Model: {{ item.predicted }}
+                                        · {{ '%.2f'|format(item.confidence) }}%
+                                    </small>
+                                {% elif browser.split != 'train' %}
+                                    <small>Brak obliczonej predykcji</small>
+                                {% endif %}
+                            </span>
+                        </button>
+                    {% else %}
+                        <p class="hint">
+                            Brak zdjęć spełniających wybrane kryteria.
+                        </p>
+                    {% endfor %}
+                </div>
+
+                <p id="datasetLoading"
+                class="dataset-loading"
+                aria-live="polite"></p>
+            </div>
+
+        </section>
+    </div>
+
+    <!-- Powiększony podgląd zdjęcia -->
+    <dialog id="datasetDialog" class="dataset-dialog">
+
+        <button type="button"
+                class="dataset-close"
+                onclick="closeDatasetPreview()"
+                aria-label="Zamknij podgląd">
+            ×
+        </button>
+
+        <img id="datasetDialogImage"
+             alt="Powiększony obraz leukocytu">
+
+        <h3 id="datasetDialogFilename"></h3>
+
+        <p>
+            Rzeczywista klasa:
+            <strong id="datasetDialogActual"></strong>
+        </p>
+
+        <p>
+            Predykcja modelu:
+            <strong id="datasetDialogPredicted"></strong>
+        </p>
+
+        <p id="datasetDialogTop3"></p>
+
+        <p class="hint">
+            Wartości Softmax nie są gwarancją
+            poprawności rozpoznania.
+        </p>
+    </dialog>
+
+    {% else %}
+
+    <!-- Panel analizy -->
     <div class="container lab-layout">
+
         <!-- Lewy panel: wczytywanie obrazu i historia -->
         <aside class="panel">
             <h2>Nowa analiza</h2>
@@ -139,6 +453,7 @@
             {% endif %}
         </aside>
     </div>
+    {% endif %}
     <footer>
         Prototyp wspomagający analizę - wynik nie zastępuje oceny specjalisty.
     </footer>

@@ -4,7 +4,7 @@ Projekt realizowany w ramach pracy inżynierskiej na kierunku **Inżynieria Biom
 
 **Autor:** Rafał Kruszewski
 
-Aplikacja internetowa umożliwia klasyfikację obrazów białych krwinek do **13 klas** z wykorzystaniem sieci **ResNet18, ResNet50 i ResNet152**. System udostępnia dwa widoki: **Laboratorium** do analizy obrazów oraz **Deweloper** do przeglądania wyników uczenia i ewaluacji modeli.
+Aplikacja internetowa umożliwia klasyfikację obrazów białych krwinek do 13 klas z wykorzystaniem sieci ResNet18, ResNet50 i ResNet152. System udostępnia dwa główne widoki: **Laboratorium**, przeznaczone do klasyfikacji obrazów oraz przeglądania zbioru WBCBench2026, i **Deweloper**, umożliwiający analizę wyników uczenia i ewaluacji modeli.
 
 > **Uwaga:** Projekt ma charakter badawczy i demonstracyjny. Wynik klasyfikacji nie zastępuje oceny specjalisty i nie powinien stanowić samodzielnej podstawy decyzji diagnostycznych.
 
@@ -23,6 +23,31 @@ Widok przeznaczony do analizy pojedynczych obrazów mikroskopowych. Umożliwia:
 - zapisanie ręcznej korekty etykiety w historii analizy (korekta **nie uruchamia ponownego treningu**).
 
 ![Laboratorium — wynik klasyfikacji obrazu](screenshots/interfejs_laboratorium_wynik.png)
+
+### Laboratorium — Przegląd zbioru
+
+W Laboratorium dostępna jest również zakładka **Przegląd zbioru**, umożliwiająca przeglądanie obrazów mikroskopowych ze zbioru WBCBench2026.
+
+Użytkownik może wybrać jeden z trzech zbiorów:
+
+- **Treningowy** — przeglądanie obrazów pochodzących z `phase1_train` oraz `phase2_train`. Dla zdjęć treningowych aplikacja nie oblicza ani nie wyświetla predykcji.
+- **Walidacyjny** — przeglądanie obrazów walidacyjnych oraz sprawdzanie wyników ich klasyfikacji.
+- **Testowy** — przeglądanie obrazów testowych oraz analiza poprawnych i błędnych rozpoznań.
+
+Dla zbiorów walidacyjnego i testowego można wybrać model ResNet18, ResNet50 lub ResNet152, a następnie uruchomić przycisk **Oblicz predykcje**. Wyniki są zapisywane lokalnie, dzięki czemu nie trzeba ich obliczać przy każdym otwarciu zakładki.
+
+Galeria umożliwia filtrowanie obrazów według:
+
+- rzeczywistej klasy komórki;
+- klasy przewidzianej przez model (walidacja i test);
+- poprawności klasyfikacji (walidacja i test);
+- nazwy pliku.
+
+Zdjęcia są doładowywane podczas przewijania galerii. Po kliknięciu miniatury otwiera się podgląd zawierający nazwę pliku i rzeczywistą klasę komórki. Dla obrazów walidacyjnych i testowych, po obliczeniu predykcji, wyświetlane są także przewidziana klasa, wynik procentowy oraz trzy najwyższe wyniki modelu (Top-3).
+
+Do korzystania z Przeglądu zbioru potrzebne są lokalne obrazy WBCBench2026 w katalogu `data/wbcbench/`. Do samej analizy pojedynczego przesłanego obrazu pełny zbiór danych nie jest wymagany.
+
+![Laboratorium — przegląd zbioru](screenshots/widok_przeglad_zbioru.png)
 
 ### Deweloper
 
@@ -131,11 +156,13 @@ Zapisywane są:
 
 Wyniki modeli klasyfikujących **13 klas leukocytów**:
 
-| Model | Macro F1 | Macro Precision | Macro Recall | Balanced Accuracy |
+| Model | Accuracy | Precision | Recall | Macro F1 |
 |---|---:|---:|---:|---:|
-| **ResNet18** | **68,80%** | **67,64%** | 71,35% | 71,35% |
-| **ResNet50** | 68,68% | 67,30% | 71,01% | 71,01% |
-| **ResNet152** | 67,97% | 65,59% | **72,01%** | **72,01%** |
+| ResNet18 | 95,28% | 67,64% | 71,35% | **68,80%** |
+| ResNet50 | **95,57%** | 67,30% | 71,01% | 68,68% |
+| ResNet152 | 94,42% | 65,59% | 72,01% | 67,97% |
+
+Wartości Precision i Recall obliczono jako średnie arytmetyczne wyników dla wszystkich 13 klas. Tak obliczany Recall jest równoważny Balanced Accuracy, dlatego nie przedstawiono go jako osobnej kolumny.
 
 Wszystkie trzy architektury uzyskały zbliżone wyniki ogólne. Najwyższą wartość Macro F1 osiągnął model ResNet18.
 
@@ -176,7 +203,7 @@ Aplikacja może wykonywać klasyfikację na CPU lub GPU obsługującym CUDA.
 1. Sklonuj repozytorium:
 
    ```bash
-   git clone <adres-repozytorium>
+   git clone https://github.com/Rafitooo/AplikacjaWspomagajacaRozpoznawanieTypowKomorekKrwiNaPodstawieZdjecMikroskopowych
    ```
 
 2. Przejdź do katalogu projektu.
@@ -213,7 +240,7 @@ Aplikacja może wykonywać klasyfikację na CPU lub GPU obsługującym CUDA.
 Aby ponownie przeprowadzić trening:
 
 1. Uzyskaj dostęp do zbioru WBCBench2026.
-2. Przygotuj dane
+2. Umieść obrazy w katalogu `data/wbcbench/`, zachowując podział na `phase1_train`, `phase2_train`, `val` i `test` oraz podkatalogi odpowiadające klasom komórek.
 3. Otwórz notatnik `src/training.ipynb`.
 4. Wybierz architekturę ResNet18, ResNet50 lub ResNet152.
 5. Uruchom wszystkie komórki notatnika.
@@ -241,6 +268,7 @@ Notatnik powinien być wykonywany z katalogu `src/`, aby ścieżki danych i rapo
 │   ├── training.ipynb                # Trening i ewaluacja modeli
 │   ├── history.json                  # Historia przeprowadzonych analiz
 │   ├── model_settings.json           # Ustawienia aktywnego modelu
+│   ├── dataset_predictions/          # Zapisane predykcje dla walidacji i testu
 │   │
 │   ├── reports/
 │   │   ├── resnet18/                 # Raporty i checkpoint ResNet18
@@ -259,6 +287,7 @@ Notatnik powinien być wykonywany z katalogu `src/`, aby ścieżki danych i rapo
 ├── screenshots/
 │   ├── interfejs_laboratorium_wynik.png
 │   ├── interfejs_laboratorium_historia.png
+│   ├── widok_przeglad_zbioru.png
 │   ├── interfejs_deweloper_ewaluacja.png
 │   ├── interfejs_deweloper_macierz_pomylek.png
 │   ├── interfejs_deweloper_porownanie.png

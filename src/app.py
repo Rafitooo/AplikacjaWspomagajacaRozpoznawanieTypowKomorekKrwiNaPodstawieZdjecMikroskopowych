@@ -1,7 +1,10 @@
 import os
 import json
+import threading
 from datetime import datetime
-from flask import Flask, render_template, request, redirect, url_for, send_from_directory
+from functools import lru_cache
+from pathlib import Path
+from flask import Flask, render_template, request, redirect, url_for, send_from_directory, jsonify, abort
 import torch
 import torch.nn as nn
 from torchvision import models, transforms
@@ -78,6 +81,381 @@ transform = transforms.Compose([
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
 ])
 
+# Przegląd danych treningowych oraz wyników ewaluacji
+DATASET_ROOT = Path(BASE_DIR).parent / 'data' / 'wbcbench'
+DATASET_RESULTS = Path(BASE_DIR) / 'dataset_predictions'
+DATASET_MODELS = ('resnet18', 'resnet50', 'resnet152')
+DATASET_SPLITS = ('train', 'val', 'test')
+DATASET_EVAL_SPLITS = ('val', 'test')
+DATASET_IMAGE_SPLITS = ('phase1_train', 'phase2_train', 'val', 'test')
+DATASET_FOLDERS = {
+    'train': ('phase1_train', 'phase2_train'),
+    'val': ('val',),
+    'test': ('test',)
+}
+DATASET_EXTENSIONS = {'.jpg', '.jpeg', '.png'}
+
+DATASET_JOBS = {}
+DATASET_JOB_LOCK = threading.Lock()
+@lru_cache(maxsize=3)
+
+def dataset_images(split):
+    images = []
+    for source_split in DATASET_FOLDERS[split]:
+        for label in CLASSES:
+            folder = DATASET_ROOT / source_split / label
+            if not folder.is_dir():
+                continue
+            for path in sorted(folder.iterdir()):
+                if path.is_file() and path.suffix.lower() in DATASET_EXTENSIONS:
+                    images.append({
+                        'label': label,
+                        'filename': path.name,
+                        'source_split': source_split
+                    })
+    return images
+
+def dataset_exists(split):
+    return all(
+        (DATASET_ROOT / part).is_dir()
+        for part in DATASET_FOLDERS[split]
+    )
+
+def dataset_checkpoint(model_name):
+    return (
+        Path(BASE_DIR) / 'reports' / model_name /
+        f'best_{model_name}_wbc.pth'
+    )
+
+
+def read_dataset_predictions(model_name, split, image_count):
+    path = DATASET_RESULTS / f'{model_name}_{split}.json'
+    checkpoint = dataset_checkpoint(model_name)
+
+    if not path.is_file() or not checkpoint.is_file():
+        return None
+
+    try:
+        with path.open('r', encoding='utf-8') as file:
+            data = json.load(file)
+
+        model_stat = checkpoint.stat()
+
+        if (
+            data.get('model_mtime_ns') != model_stat.st_mtime_ns
+            or data.get('model_size') != model_stat.st_size
+            or data.get('image_count') != image_count
+        ):
+            return None
+
+        return data.get('images')
+
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def calculate_dataset_predictions(model_name, split):
+    key = f'{model_name}_{split}'
+
+    try:
+        images = dataset_images(split)
+
+        with DATASET_JOB_LOCK:
+            DATASET_JOBS[key]['total'] = len(images)
+
+        if not images:
+            raise RuntimeError('Brak obrazów w wybranym zbiorze.')
+
+        selected_model = load_model(model_name)
+        results = []
+        batch_size = 8
+
+        with torch.inference_mode():
+            for start in range(0, len(images), batch_size):
+                batch = images[start:start + batch_size]
+                tensors = []
+
+                for item in batch:
+                    file_path = (
+                        DATASET_ROOT / split /
+                        item['label'] / item['filename']
+                    )
+
+                    with Image.open(file_path) as image:
+                        tensors.append(
+                            transform(image.convert('RGB'))
+                        )
+
+                inputs = torch.stack(tensors).to(device)
+
+                probabilities = torch.softmax(
+                    selected_model(inputs), dim=1
+                )
+
+                values, indices = torch.topk(
+                    probabilities, k=3, dim=1
+                )
+
+                values = values.cpu().tolist()
+                indices = indices.cpu().tolist()
+
+                for item, top_values, top_indices in zip(
+                    batch, values, indices
+                ):
+                    predicted = CLASSES[top_indices[0]]
+
+                    results.append({
+                        'label': item['label'],
+                        'filename': item['filename'],
+                        'predicted': predicted,
+                        'correct': predicted == item['label'],
+                        'confidence': round(top_values[0] * 100, 2),
+                        'top3': [
+                            {
+                                'label': CLASSES[index],
+                                'score': round(value * 100, 2)
+                            }
+                            for index, value in zip(
+                                top_indices, top_values
+                            )
+                        ]
+                    })
+
+                with DATASET_JOB_LOCK:
+                    DATASET_JOBS[key]['done'] = len(results)
+
+        DATASET_RESULTS.mkdir(parents=True, exist_ok=True)
+
+        checkpoint_stat = dataset_checkpoint(model_name).stat()
+
+        output = {
+            'model_mtime_ns': checkpoint_stat.st_mtime_ns,
+            'model_size': checkpoint_stat.st_size,
+            'image_count': len(images),
+            'images': results
+        }
+
+        destination = DATASET_RESULTS / f'{key}.json'
+        temporary = DATASET_RESULTS / f'{key}.tmp'
+
+        with temporary.open('w', encoding='utf-8') as file:
+            json.dump(output, file, ensure_ascii=False)
+
+        os.replace(temporary, destination)
+
+        with DATASET_JOB_LOCK:
+            DATASET_JOBS[key]['status'] = 'done'
+
+    except Exception as error:
+        with DATASET_JOB_LOCK:
+            DATASET_JOBS[key]['status'] = 'error'
+            DATASET_JOBS[key]['error'] = str(error)
+
+
+def dataset_filters():
+    model_name = request.args.get('model', ACTIVE_MODEL)
+    split = request.args.get('split', 'test')
+    actual = request.args.get('actual', 'all')
+    predicted = request.args.get('predicted', 'all')
+    status = request.args.get('status', 'all')
+    search = request.args.get('search', '').strip()[:120]
+
+    if (
+        model_name not in DATASET_MODELS
+        or split not in DATASET_SPLITS
+        or actual not in ('all', *CLASSES)
+        or predicted not in ('all', *CLASSES)
+        or status not in ('all', 'correct', 'incorrect')
+    ):
+        abort(400)
+
+    # Dla treningu nie wykonujemy ani nie pokazujemy predykcji.
+    if split == 'train':
+        predicted = 'all'
+        status = 'all'
+
+    return model_name, split, actual, predicted, status, search
+
+
+def filtered_dataset(model_name, split, actual, predicted, status, search):
+    all_images = dataset_images(split)
+
+    #zbiór treningowy służy wyłącznie do przeglądania obrazów.
+    predictions = (
+        read_dataset_predictions(model_name, split, len(all_images))
+        if split in DATASET_EVAL_SPLITS else None
+    )
+    has_predictions = predictions is not None
+    rows = predictions if has_predictions else all_images
+
+    if not has_predictions and (predicted != 'all' or status != 'all'):
+        filtered = []
+    else:
+        filtered = [
+            item for item in rows
+            if (actual == 'all' or item['label'] == actual)
+            and (predicted == 'all' or item.get('predicted') == predicted)
+            and (
+                status == 'all'
+                or (status == 'correct' and item.get('correct') is True)
+                or (status == 'incorrect' and item.get('correct') is False)
+            )
+            and (not search or search.lower() in item['filename'].lower())
+        ]
+
+    return len(all_images), filtered, has_predictions
+
+
+@app.route('/dataset')
+def dataset_view():
+    model_name, split, actual, predicted, status, search = dataset_filters()
+
+    total, filtered, has_predictions = filtered_dataset(
+        model_name, split, actual, predicted, status, search
+    )
+
+    key = f'{model_name}_{split}'
+    with DATASET_JOB_LOCK:
+        job = DATASET_JOBS.get(key, {}).copy() if split != 'train' else {}
+
+    return render_template(
+        'laboratory.html',
+        browser_tab='dataset',
+        browser={
+            'model': model_name,
+            'split': split,
+            'actual': actual,
+            'predicted': predicted,
+            'status': status,
+            'search': search,
+            'images': filtered[:60],
+            'total': total,
+            'filtered_total': len(filtered),
+            'has_predictions': has_predictions,
+            'job': job,
+            'data_exists': dataset_exists(split),
+            'checkpoint_exists': (
+                dataset_checkpoint(model_name).is_file()
+                if split != 'train' else True
+            )
+        },
+        active_model=ACTIVE_MODEL,
+        class_names=CLASS_NAMES_PL,
+        classes=CLASSES,
+        models=DATASET_MODELS
+    )
+
+
+@app.route('/dataset/items')
+def dataset_items():
+    model_name, split, actual, predicted, status, search = dataset_filters()
+
+    try:
+        offset = int(request.args.get('offset', 0))
+    except ValueError:
+        abort(400)
+    if offset < 0:
+        abort(400)
+
+    _, filtered, has_predictions = filtered_dataset(
+        model_name, split, actual, predicted, status, search
+    )
+
+    batch = filtered[offset:offset + 60]
+    return jsonify({
+        'total': len(filtered),
+        'items': [
+            {
+                **item,
+                'url': url_for(
+                    'dataset_image',
+                    split=item.get('source_split', split),
+                    label=item['label'],
+                    filename=item['filename']
+                ),
+                'has_predictions': has_predictions
+            }
+            for item in batch
+        ]
+    })
+
+
+@app.route('/dataset/calculate', methods=['POST'])
+def dataset_calculate():
+    model_name = request.form.get('model', '')
+    split = request.form.get('split', '')
+
+    if (
+        model_name not in DATASET_MODELS
+        or split not in DATASET_EVAL_SPLITS
+    ):
+        abort(400)
+
+    if not dataset_checkpoint(model_name).is_file():
+        abort(404, description='Brak checkpointu modelu.')
+
+    if not dataset_exists(split):
+        abort(404, description='Brak wybranego zbioru.')
+
+    key = f'{model_name}_{split}'
+
+    with DATASET_JOB_LOCK:
+        running = any(
+            item.get('status') == 'running'
+            for item in DATASET_JOBS.values()
+        )
+
+        if not running:
+            DATASET_JOBS[key] = {
+                'status': 'running',
+                'done': 0,
+                'total': 0,
+                'error': ''
+            }
+
+            worker = threading.Thread(
+                target=calculate_dataset_predictions,
+                args=(model_name, split),
+                daemon=True
+            )
+            worker.start()
+
+    return redirect(
+        url_for('dataset_view', model=model_name, split=split)
+    )
+
+
+@app.route('/dataset/progress')
+def dataset_progress():
+    model_name = request.args.get('model', '')
+    split = request.args.get('split', '')
+
+    if (
+        model_name not in DATASET_MODELS
+        or split not in DATASET_EVAL_SPLITS
+    ):
+        abort(400)
+
+    key = f'{model_name}_{split}'
+
+    with DATASET_JOB_LOCK:
+        progress = DATASET_JOBS.get(key, {}).copy()
+
+    return jsonify(progress)
+
+
+@app.route('/dataset/image/<split>/<label>/<filename>')
+def dataset_image(split, label, filename):
+    if (
+        split not in DATASET_IMAGE_SPLITS
+        or label not in CLASSES
+        or Path(filename).suffix.lower() not in DATASET_EXTENSIONS
+    ):
+        abort(404)
+
+    return send_from_directory(
+        DATASET_ROOT / split / label, filename
+    )
 
 @app.route("/", methods=['GET', 'POST'])
 def home():
@@ -166,7 +544,8 @@ def home():
         history=history,
         selected=selected,
         class_names=CLASS_NAMES_PL,
-        active_model=ACTIVE_MODEL
+        active_model=ACTIVE_MODEL,
+        browser_tab='analysis'
     )
 
 #ręczna korekta etykiety
