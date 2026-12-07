@@ -195,10 +195,9 @@
                             są dostępne.
                         </span>
                     {% else %}
-                        <span class="hint">
-                            Oblicz predykcje, aby sprawdzić
-                            poprawne i błędne rozpoznania.
-                        </span>
+                    <span class="hint">
+                        Brak zapisanych wyników. Predykcje są obliczane automatycznie.
+                    </span>
                     {% endif %}
 
                     {% if browser.job.status == 'running' %}
@@ -212,23 +211,6 @@
                             Błąd: {{ browser.job.error }}
                         </span>
                     {% endif %}
-
-                    {% if browser.job.status != 'running' %}
-                        <form method="post"
-                              action="{{ url_for('dataset_calculate') }}">
-                            <input type="hidden"
-                                   name="model"
-                                   value="{{ browser.model }}">
-                            <input type="hidden"
-                                   name="split"
-                                   value="{{ browser.split }}">
-
-                            <button class="button" type="submit">
-                                {{ 'Przelicz predykcje' if browser.has_predictions else 'Oblicz predykcje' }}
-                            </button>
-                        </form>
-                    {% endif %}
-
                 </div>
             {% endif %}
 
@@ -236,8 +218,7 @@
                 and (browser.status != 'all'
                     or browser.predicted != 'all') %}
                 <p class="dataset-notice">
-                    Najpierw oblicz predykcje,
-                    aby zastosować te filtry.
+                    Filtry będą dostępne po automatycznym przygotowaniu predykcji.
                 </p>
             {% endif %}
             
@@ -337,7 +318,10 @@
         <aside class="panel">
             <h2>Nowa analiza</h2>
             <p class="hint">
-                Aktywny model: <strong>{{ active_model|upper }}</strong>
+                Aktywny model:
+                <strong>
+                    {{ active_model|upper if active_model else 'Brak modelu' }}
+                </strong>
             </p>
             <form method="post" enctype="multipart/form-data"
                   onsubmit="showLoading()">

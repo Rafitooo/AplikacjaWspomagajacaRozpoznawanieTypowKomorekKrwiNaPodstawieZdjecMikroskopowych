@@ -1,18 +1,25 @@
-﻿# Python
+﻿#WBCBench2026
+/data/
+
+/src/dataset_predictions/*
+!/src/dataset_predictions/resnet18_val.json
+!/src/dataset_predictions/resnet18_test.json
+!/src/dataset_predictions/resnet50_val.json
+!/src/dataset_predictions/resnet50_test.json
+!/src/dataset_predictions/resnet152_val.json
+!/src/dataset_predictions/resnet152_test.json
+
+#historia użytkownika i przesłane zdjęcia
+/src/history.json
+/src/model_settings.json
+/src/static/uploads/
+
+#Python
 .venv/
-.idea/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
 
-# WBCBench
-/data/wbcbench/*
-!/data/wbcbench/dataset_info.json
-
-# Skrypt pobierania
-/src/dataset_download.py
-
-# Historia i zdjecia uzytkownika
-/src/history.json
-/static/uploads/
-/src/static/uploads/
+#pliki lokalnej konfiguracji
+.env
+.env.*

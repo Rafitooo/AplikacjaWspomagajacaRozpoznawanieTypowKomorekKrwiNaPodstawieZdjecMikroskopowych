@@ -1,10 +1,13 @@
+
 # Aplikacja wspomagająca rozpoznawanie typów komórek krwi na podstawie obrazów mikroskopowych
 
 Projekt realizowany w ramach pracy inżynierskiej na kierunku **Inżynieria Biomedyczna** (specjalność: Informatyka w Medycynie) na Politechnice Gdańskiej.
 
 **Autor:** Rafał Kruszewski
 
-Aplikacja internetowa umożliwia klasyfikację obrazów białych krwinek do 13 klas z wykorzystaniem sieci ResNet18, ResNet50 i ResNet152. System udostępnia dwa główne widoki: **Laboratorium**, przeznaczone do klasyfikacji obrazów oraz przeglądania zbioru WBCBench2026, i **Deweloper**, umożliwiający analizę wyników uczenia i ewaluacji modeli.
+Aplikacja internetowa umożliwia klasyfikację obrazów białych krwinek do 13 klas z wykorzystaniem wytrenowanych sieci ResNet18, ResNet50 i ResNet152. System udostępnia dwa główne widoki: **Laboratorium**, przeznaczone do klasyfikacji obrazów oraz przeglądania zbioru WBCBench2026, i **Deweloper**, umożliwiający analizę wyników uczenia i ewaluacji modeli.
+
+Aplikacja umożliwia również dodawanie kolejnych modeli z rodziny ResNet po ich wytrenowaniu w notatniku Jupyter. Dostępne modele są wykrywane automatycznie na podstawie zapisanych wag i raportów testowych.
 
 > **Uwaga:** Projekt ma charakter badawczy i demonstracyjny. Wynik klasyfikacji nie zastępuje oceny specjalisty i nie powinien stanowić samodzielnej podstawy decyzji diagnostycznych.
 
@@ -34,7 +37,11 @@ Użytkownik może wybrać jeden z trzech zbiorów:
 - **Walidacyjny** — przeglądanie obrazów walidacyjnych oraz sprawdzanie wyników ich klasyfikacji.
 - **Testowy** — przeglądanie obrazów testowych oraz analiza poprawnych i błędnych rozpoznań.
 
-Dla zbiorów walidacyjnego i testowego można wybrać model ResNet18, ResNet50 lub ResNet152, a następnie uruchomić przycisk **Oblicz predykcje**. Wyniki są zapisywane lokalnie, dzięki czemu nie trzeba ich obliczać przy każdym otwarciu zakładki.
+Dla zbiorów walidacyjnego i testowego można wybrać jeden z dostępnych modeli ResNet i przeglądać wyniki klasyfikacji poszczególnych obrazów.
+
+Dla modeli ResNet18, ResNet50 i ResNet152 w projekcie znajdują się wcześniej obliczone predykcje dla zbiorów walidacyjnego i testowego. Po przygotowaniu lokalnej kopii WBCBench2026 aplikacja automatycznie wczytuje te wyniki, bez konieczności ponownego klasyfikowania wszystkich obrazów, pod warunkiem zgodności danych i wag.
+
+W przypadku wytrenowania nowego modelu, dla którego predykcje nie zostały jeszcze zapisane, aplikacja automatycznie rozpoczyna ich obliczanie. Wyniki są następnie zapisywane lokalnie w katalogu `src/dataset_predictions/` i wykorzystywane przy kolejnych otwarciach zakładki. Nie jest wymagane ręczne uruchamianie obliczeń za pomocą przycisku.
 
 Galeria umożliwia filtrowanie obrazów według:
 
@@ -43,7 +50,7 @@ Galeria umożliwia filtrowanie obrazów według:
 - poprawności klasyfikacji (walidacja i test);
 - nazwy pliku.
 
-Zdjęcia są doładowywane podczas przewijania galerii. Po kliknięciu miniatury otwiera się podgląd zawierający nazwę pliku i rzeczywistą klasę komórki. Dla obrazów walidacyjnych i testowych, po obliczeniu predykcji, wyświetlane są także przewidziana klasa, wynik procentowy oraz trzy najwyższe wyniki modelu (Top-3).
+Zdjęcia są doładowywane podczas przewijania galerii. Po kliknięciu miniatury otwiera się podgląd zawierający nazwę pliku i rzeczywistą klasę komórki. Dla obrazów walidacyjnych i testowych, gdy predykcje są dostępne, wyświetlane są także przewidziana klasa, wynik procentowy oraz trzy najwyższe wyniki modelu (Top-3).
 
 Do korzystania z Przeglądu zbioru potrzebne są lokalne obrazy WBCBench2026 w katalogu `data/wbcbench/`. Do samej analizy pojedynczego przesłanego obrazu pełny zbiór danych nie jest wymagany.
 
@@ -58,8 +65,12 @@ Widok służący do przeglądania zapisanych raportów treningu i ewaluacji. Dos
 - krzywe uczenia: funkcja straty i Macro F1;
 - metryki ewaluacyjne: Macro F1, Precision, Recall i Balanced Accuracy;
 - macierze pomyłek;
-- porównanie wyników ResNet18, ResNet50 i ResNet152;
+- porównanie wyników wszystkich dostępnych modeli ResNet posiadających zapisane raporty ewaluacji;
 - filtrowanie wyników według klasy leukocytu oraz zbioru walidacyjnego lub testowego.
+
+Listy wyboru modeli są tworzone automatycznie na podstawie zapisanych checkpointów i raportów testowych. Początkowo dostępne są trzy wytrenowane modele: ResNet18, ResNet50 i ResNet152.
+
+Po zakończeniu treningu kolejnego modelu, np. ResNet34 lub ResNet101, i zapisaniu wymaganych plików nowy model pojawia się w panelu Deweloper oraz może zostać wybrany do klasyfikacji obrazów w Laboratorium. Samo utworzenie pustego katalogu modelu nie powoduje dodania go do listy.
 
 ![Deweloper - ewaluacja wybranego modelu](screenshots/interfejs_deweloper_ewaluacja.png)
 
@@ -105,9 +116,15 @@ Wykorzystano metodę **Transfer Learning** z wagami wstępnie wytrenowanymi na I
 
 ### Wykorzystane architektury
 
+W ramach przeprowadzonych eksperymentów wytrenowano i oceniono trzy architektury:
+
 - **ResNet18**
 - **ResNet50**
 - **ResNet152**
+
+Kod treningowy umożliwia również trenowanie dodatkowych architektur ResNet34 i ResNet101, a także ponowne trenowanie obsługiwanych architektur w ramach oddzielnych eksperymentów, np. `resnet50_v2`.
+
+Nowe modele nie są domyślnie dostępne w aplikacji. Pojawiają się dopiero po zakończeniu treningu oraz zapisaniu checkpointu i raportu testowego.
 
 ### Przygotowanie danych i trening
 
@@ -149,6 +166,28 @@ Zapisywane są:
 - wyniki ewaluacji walidacyjnej i testowej (`.json`);
 - wykresy funkcji straty i Macro F1;
 - macierze pomyłek dla zbiorów walidacyjnego i testowego.
+
+### Dodawanie kolejnych modeli ResNet
+
+Trening kolejnego modelu odbywa się w notatniku `src/training.ipynb`.
+
+Aby wybrać architekturę, należy zmienić parametr `MODEL_NAME` w pierwszej komórce kodu, np.:
+
+```python
+MODEL_NAME = "resnet34"
+```
+
+Możliwe jest również wykonanie drugiego eksperymentu dla tej samej architektury bez nadpisywania poprzednich wyników:
+
+```python
+MODEL_NAME = "resnet50_v2"
+```
+
+W takim przypadku wykorzystywana jest architektura ResNet50, natomiast wyniki treningu zapisywane są w osobnym katalogu `src/reports/resnet50_v2/`.
+
+Po ukończeniu treningu i ewaluacji aplikacja wykrywa nowy model na podstawie zapisanych plików `best_<MODEL_NAME>_wbc.pth` oraz `test_metrics.json`. Model pojawia się na listach wyboru w Laboratorium, Przeglądzie zbioru oraz Deweloperze.
+
+Trening odbywa się wyłącznie w notatniku Jupyter, a nie w interfejsie aplikacji.
 
 ---
 
@@ -192,60 +231,123 @@ Uzyskane modele mają charakter eksperymentalny i nie są zwalidowane do samodzi
 
 ### Wymagania
 
-- Python 3.11;
+- Python 3.11 (zalecana wersja 3.11.9);
 - biblioteki wymienione w `requirements.txt`;
-- zapisane wagi przynajmniej jednego wytrenowanego modelu.
+- wagi przynajmniej jednego wytrenowanego modelu ResNet;
+- przeglądarka internetowa;
+- Git i Git LFS w przypadku klonowania repozytorium.
 
-Aplikacja może wykonywać klasyfikację na CPU lub GPU obsługującym CUDA.
+Aplikacja może wykonywać klasyfikację na CPU lub GPU obsługującym CUDA. Plik `requirements.txt` zawiera zależności PyTorch dla CUDA 12.1.
 
-### Instalacja
+Do klasyfikacji pojedynczych przesłanych zdjęć nie jest wymagany pełny zbiór WBCBench2026. Aby korzystać z zakładki **Przegląd zbioru**, użytkownik musi posiadać jego lokalną kopię.
 
-1. Sklonuj repozytorium:
+### Pobranie projektu
 
-   ```bash
-   git clone https://github.com/Rafitooo/AplikacjaWspomagajacaRozpoznawanieTypowKomorekKrwiNaPodstawieZdjecMikroskopowych
+**Zalecany sposób — Git i Git LFS**
+
+1. Zainstaluj Git i Git LFS.
+2. W terminalu wykonaj:
+
+   ```powershell
+   git lfs install
+   git clone https://github.com/Rafitooo/AplikacjaWspomagajacaRozpoznawanieTypowKomorekKrwiNaPodstawieZdjecMikroskopowych.git
    ```
 
-2. Przejdź do katalogu projektu.
+3. Przejdź do pobranego katalogu projektu i wykonaj:
+
+   ```powershell
+   git lfs pull
+   ```
+
+Dzięki temu pobrane zostaną rzeczywiste pliki wag modeli `.pth`, przechowywane za pomocą Git LFS, o ile zostały opublikowane w repozytorium.
+
+**Alternatywnie — pobranie ZIP-a**
+
+Projekt można pobrać przez **Code → Download ZIP**, pod warunkiem że w ustawieniach repozytorium włączono opcję **Include Git LFS objects in archives** i wagi zostały prawidłowo przesłane do Git LFS.
+
+Po rozpakowaniu należy sprawdzić, czy pliki `.pth` w katalogach `src/reports/` zawierają pełne wagi modeli, a nie jedynie wskaźniki Git LFS. Jeśli to ustawienie GitHuba nie jest aktywne, należy skorzystać z metody Git i Git LFS.
+
+### Instalacja bibliotek (Windows PowerShell)
+
+1. Otwórz terminal w głównym katalogu projektu.
+
+2. Utwórz środowisko wirtualne:
+
+   ```powershell
+   py -3.11 -m venv .venv
+   ```
 
 3. Zainstaluj wymagane biblioteki:
 
-   ```bash
-   pip install -r requirements.txt
+   ```powershell
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
-4. Upewnij się, że w katalogu `src/reports/` znajdują się checkpointy modeli.
+Plik `requirements.txt` zawiera adres repozytorium pakietów PyTorch dla CUDA 12.1, dlatego nie trzeba instalować tych pakietów oddzielnie.
 
-   Model wskazany w `src/model_settings.json` musi posiadać odpowiedni plik wag. Domyślnie aplikacja korzysta z ResNet50.
+### Gotowe modele i predykcje
 
-5. Uruchom aplikację:
+Projekt zawiera checkpointy trzech wytrenowanych modeli:
 
-   ```bash
-   cd src
-   python app.py
-   ```
+- ResNet18;
+- ResNet50;
+- ResNet152.
 
-6. Otwórz aplikację w przeglądarce:
+W katalogu `src/dataset_predictions/` znajdują się również przygotowane wyniki klasyfikacji dla zbiorów walidacyjnego i testowego:
 
-   **Laboratorium:**
+- `resnet18_val.json` i `resnet18_test.json`;
+- `resnet50_val.json` i `resnet50_test.json`;
+- `resnet152_val.json` i `resnet152_test.json`.
 
-   http://127.0.0.1:5000/
+Po umieszczeniu lokalnej kopii WBCBench2026 w katalogu `data/wbcbench/` aplikacja sprawdza zgodność gotowych predykcji z obrazami i odpowiednimi wagami.
 
-   **Deweloper:**
+Jeżeli wyniki są zgodne, zostają wyświetlone od razu, bez ponownego obliczania predykcji.
 
-   http://127.0.0.1:5000/developer
+Zgodność plików wag sprawdzana jest za pomocą sumy SHA-256 zapisanej w JSON-ach. Dzięki temu przeniesienie projektu na inny komputer nie wymaga ponownego obliczania wyników wyłącznie z powodu zmiany daty modyfikacji checkpointów.
+
+Jeżeli zostanie dodany nowy model, dla którego brakuje predykcji, aplikacja obliczy je automatycznie podczas pierwszego otwarcia odpowiedniego zbioru i zapisze do późniejszego wykorzystania.
+
+### Uruchomienie aplikacji
+
+W głównym katalogu projektu wykonaj:
+
+```powershell
+.\.venv\Scripts\python.exe .\src\app.py
+```
+
+Następnie otwórz w przeglądarce:
+
+**Laboratorium:** http://127.0.0.1:5000/
+
+**Laboratorium — Przegląd zbioru:** http://127.0.0.1:5000/dataset
+
+**Deweloper:** http://127.0.0.1:5000/developer
+
+Domyślnie aktywnym modelem jest ResNet50, jeśli jego wagi są dostępne. W przypadku braku tego modelu aplikacja może wybrać inny wykryty model.
+
+### Wykorzystanie zbioru WBCBench2026
+
+Aby korzystać z Przeglądu zbioru, należy posiadać lokalnie przygotowaną kopię WBCBench2026 w katalogu `data/wbcbench/`.
+
+Aplikacja wykorzystuje dotychczasowy podział na `phase1_train`, `phase2_train`, `val` i `test`. Podczas treningu łączone są oba podzbiory treningowe.
+
+Repozytorium nie zawiera oryginalnych obrazów WBCBench2026. Każdy użytkownik musi uzyskać własny dostęp do zbioru zgodnie z zasadami jego autorów.
 
 ### Uruchomienie treningu
 
-Aby ponownie przeprowadzić trening:
+Aby ponownie przeprowadzić trening lub wytrenować dodatkowy model:
 
 1. Uzyskaj dostęp do zbioru WBCBench2026.
 2. Umieść obrazy w katalogu `data/wbcbench/`, zachowując podział na `phase1_train`, `phase2_train`, `val` i `test` oraz podkatalogi odpowiadające klasom komórek.
 3. Otwórz notatnik `src/training.ipynb`.
-4. Wybierz architekturę ResNet18, ResNet50 lub ResNet152.
-5. Uruchom wszystkie komórki notatnika.
+4. Ustaw parametr `MODEL_NAME`, wybierając jedną z obsługiwanych architektur: `resnet18`, `resnet34`, `resnet50`, `resnet101` lub `resnet152`.
+5. Uruchom wszystkie komórki notatnika, obejmujące trening, walidację, test i zapisywanie wyników.
+
+Możliwe jest również ponowne trenowanie tej samej architektury pod inną nazwą, np. `MODEL_NAME = "resnet50_v2"`. Pozwala to zapisać osobny eksperyment bez nadpisywania poprzedniego.
 
 Notatnik powinien być wykonywany z katalogu `src/`, aby ścieżki danych i raportów były poprawne.
+
+Po zakończeniu treningu i zapisaniu plików wag oraz raportu testowego nowy model zostaje automatycznie wykryty przez aplikację. Nie jest wymagane ręczne dodawanie modelu do kodu Flask.
 
 ---
 
@@ -268,12 +370,19 @@ Notatnik powinien być wykonywany z katalogu `src/`, aby ścieżki danych i rapo
 │   ├── training.ipynb                # Trening i ewaluacja modeli
 │   ├── history.json                  # Historia przeprowadzonych analiz
 │   ├── model_settings.json           # Ustawienia aktywnego modelu
-│   ├── dataset_predictions/          # Zapisane predykcje dla walidacji i testu
+│   ├── dataset_predictions/          # Gotowe predykcje walidacyjne i testowe
+│   │   ├── resnet18_val.json
+│   │   ├── resnet18_test.json
+│   │   ├── resnet50_val.json
+│   │   ├── resnet50_test.json
+│   │   ├── resnet152_val.json
+│   │   └── resnet152_test.json
 │   │
 │   ├── reports/
 │   │   ├── resnet18/                 # Raporty i checkpoint ResNet18
 │   │   ├── resnet50/                 # Raporty i checkpoint ResNet50
-│   │   └── resnet152/                # Raporty i checkpoint ResNet152
+│   │   ├── resnet152/                # Raporty i checkpoint ResNet152
+│   │   └── ...                       # Nowe modele po ich treningu
 │   │
 │   ├── static/
 │   │   ├── uploads/                  # Obrazy przesłane przez użytkownika
@@ -294,6 +403,8 @@ Notatnik powinien być wykonywany z katalogu `src/`, aby ścieżki danych i rapo
 │   └── interfejs_deweloper_rozklad_klas.png
 │
 ├── thesis/                            # Materiały pracy inżynierskiej
+├── .gitignore                         # Pliki wykluczone z repozytorium
+├── .gitattributes                     # Konfiguracja Git LFS
 ├── README.md                          # Dokumentacja projektu
 └── requirements.txt                   # Wymagane biblioteki
 ```
@@ -322,13 +433,13 @@ src/reports/resnet50/
 | Język programowania | Python 3.11 |
 | Backend | Flask, Jinja2 |
 | Deep Learning | PyTorch, Torchvision |
-| Architektury sieci | ResNet18, ResNet50, ResNet152 |
+| Architektury sieci | ResNet18, ResNet50, ResNet152 (wytrenowane i ocenione); dodatkowo obsługiwane ResNet34 i ResNet101 |
 | Przetwarzanie obrazów | Pillow, torchvision.transforms |
 | Analiza danych | NumPy, scikit-learn |
 | Wizualizacja | Matplotlib, Seaborn |
 | Frontend | HTML5, CSS3, JavaScript |
 | Środowisko eksperymentalne | Jupyter Notebook |
 | Przyspieszenie obliczeń | NVIDIA CUDA, AMP |
-| Kontrola wersji | Git |
+| Kontrola wersji | Git, GitHub, Git LFS |
 
 ---

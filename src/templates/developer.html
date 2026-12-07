@@ -29,18 +29,12 @@
                 <input type="hidden" name="split" value="{{ split }}">
                 <label for="model">Model do analizy wyników</label>
                 <select id="model" name="model" onchange="this.form.submit()">
-                    <option value="resnet18"
-                            {% if model_name == 'resnet18' %}selected{% endif %}>
-                        ResNet18
-                    </option>
-                    <option value="resnet50"
-                            {% if model_name == 'resnet50' %}selected{% endif %}>
-                        ResNet50
-                    </option>
-                    <option value="resnet152"
-                            {% if model_name == 'resnet152' %}selected{% endif %}>
-                        ResNet152
-                    </option>
+                    {% for name in available_models %}
+                        <option value="{{ name }}"
+                                {% if model_name == name %}selected{% endif %}>
+                            {{ name|upper }}
+                        </option>
+                    {% endfor %}
                 </select>
             </form>
             <!-- Model, który będzie klasyfikować zdjęcia w laboratorium -->
@@ -51,18 +45,12 @@
                 <input type="hidden" name="split" value="{{ split }}">
                 <label for="active_model">Model używany przez laboratorium</label>
                 <select id="active_model" name="active_model">
-                    <option value="resnet18"
-                            {% if active_model == 'resnet18' %}selected{% endif %}>
-                        ResNet18
-                    </option>
-                    <option value="resnet50"
-                            {% if active_model == 'resnet50' %}selected{% endif %}>
-                        ResNet50
-                    </option>
-                    <option value="resnet152"
-                            {% if active_model == 'resnet152' %}selected{% endif %}>
-                        ResNet152
-                    </option>
+                    {% for name in available_models %}
+                        <option value="{{ name }}"
+                                {% if active_model == name %}selected{% endif %}>
+                            {{ name|upper }}
+                        </option>
+                    {% endfor %}
                 </select>
                 <button type="submit" class="button">
                     Zastosuj w laboratorium
@@ -259,7 +247,7 @@
                 {% endif %}
             <!-- Zakładka: porównanie modeli -->
             {% elif tab == 'compare' %}
-                <h2>Porównanie ResNet18, ResNet50 i ResNet152</h2>
+                <h2>Porównanie dostępnych modeli ResNet</h2>
                 <div class="table-scroll">
                     <table>
                         <tr>

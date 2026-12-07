@@ -1,6 +1,8 @@
 import os
 import json
 import threading
+import re
+import hashlib
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -53,27 +55,75 @@ else:
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+#ResNet18/34/50/101/152 oraz warianty, np. resnet50_v2
+MODEL_PATTERN = re.compile(r"resnet(?:18|34|50|101|152)(?:_[a-z0-9]+)*")
+
+def available_models():
+    reports_root = Path(BASE_DIR) / 'reports'
+
+    if not reports_root.is_dir():
+        return []
+
+    return sorted(
+        folder.name
+        for folder in reports_root.iterdir()
+        if folder.is_dir()
+        and MODEL_PATTERN.fullmatch(folder.name)
+        and (folder / f'best_{folder.name}_wbc.pth').is_file()
+        and (folder / f'best_{folder.name}_wbc.pth').stat().st_size > 1_000_000
+        and (folder / 'test_metrics.json').is_file()
+    )
+
+
 def load_model(model_name):
-    if model_name == 'resnet18':
-        loaded_model = models.resnet18(weights=None)
-    elif model_name == 'resnet50':
-        loaded_model = models.resnet50(weights=None)
-    elif model_name == 'resnet152':
-        loaded_model = models.resnet152(weights=None)
-    else:
-        raise ValueError(f'Nieznany model: {model_name}')
+    if model_name not in available_models():
+        raise ValueError(f'Nieznany lub niegotowy model: {model_name}')
 
-    loaded_model.fc = nn.Linear(loaded_model.fc.in_features, len(CLASSES))
+    architecture = model_name.split('_', 1)[0]
 
-    model_path = os.path.join(BASE_DIR, 'reports', model_name, f'best_{model_name}_wbc.pth')
-    loaded_model.load_state_dict(torch.load(model_path, map_location=device, weights_only=True))
+    loaded_model = models.get_model(
+        architecture,
+        weights=None
+    )
+
+    loaded_model.fc = nn.Linear(
+        loaded_model.fc.in_features,
+        len(CLASSES)
+    )
+
+    model_path = (Path(BASE_DIR) / 'reports' / model_name / f'best_{model_name}_wbc.pth')
+
+    state = torch.load(
+        model_path,
+        map_location='cpu',
+        weights_only=True
+    )
+
+    loaded_model.load_state_dict(
+        state,
+        strict=True
+    )
+
     loaded_model.to(device)
     loaded_model.eval()
 
     return loaded_model
 
 
-model = load_model(ACTIVE_MODEL)
+choices = available_models()
+
+if ACTIVE_MODEL not in choices:
+    if 'resnet50' in choices:
+        ACTIVE_MODEL = 'resnet50'
+    elif choices:
+        ACTIVE_MODEL = choices[0]
+    else:
+        ACTIVE_MODEL = None
+
+model = (
+    load_model(ACTIVE_MODEL)
+    if ACTIVE_MODEL else None
+)
 
 transform = transforms.Compose([
     transforms.Resize((368, 368)),
@@ -81,10 +131,9 @@ transform = transforms.Compose([
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
 ])
 
-# Przegląd danych treningowych oraz wyników ewaluacji
+#przegląd danych treningowych oraz wyników ewaluacji
 DATASET_ROOT = Path(BASE_DIR).parent / 'data' / 'wbcbench'
 DATASET_RESULTS = Path(BASE_DIR) / 'dataset_predictions'
-DATASET_MODELS = ('resnet18', 'resnet50', 'resnet152')
 DATASET_SPLITS = ('train', 'val', 'test')
 DATASET_EVAL_SPLITS = ('val', 'test')
 DATASET_IMAGE_SPLITS = ('phase1_train', 'phase2_train', 'val', 'test')
@@ -127,6 +176,13 @@ def dataset_checkpoint(model_name):
         f'best_{model_name}_wbc.pth'
     )
 
+@lru_cache(maxsize=32)
+def checkpoint_hash(checkpoint_path, mtime_ns, size):
+    digest = hashlib.sha256()
+    with open(checkpoint_path, 'rb') as file:
+        for chunk in iter(lambda: file.read(4 * 1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 def read_dataset_predictions(model_name, split, image_count):
     path = DATASET_RESULTS / f'{model_name}_{split}.json'
@@ -134,25 +190,62 @@ def read_dataset_predictions(model_name, split, image_count):
 
     if not path.is_file() or not checkpoint.is_file():
         return None
-
     try:
         with path.open('r', encoding='utf-8') as file:
             data = json.load(file)
+        saved = data.get('images')
+        if not isinstance(saved, list):
+            return None
 
         model_stat = checkpoint.stat()
-
-        if (
-            data.get('model_mtime_ns') != model_stat.st_mtime_ns
-            or data.get('model_size') != model_stat.st_size
+        #sprawdzenie liczby obrazów i rozmiaru wag
+        if ( data.get('model_size') != model_stat.st_size
             or data.get('image_count') != image_count
+            or len(saved) != image_count):
+            return None
+
+        #nowsze JSON-y sprawdzamy po SHA-256, niezależnie od daty pobrania checkpointu.
+        saved_hash = data.get('model_sha256')
+        if saved_hash:
+            current_hash = checkpoint_hash(
+                str(checkpoint),
+                model_stat.st_mtime_ns,
+                model_stat.st_size
+            )
+
+            if saved_hash != current_hash:
+                return None
+
+        else:
+            #zgodność ze starymi lokalnymi JSONami
+            if (
+                data.get('model_mtime_ns')
+                != model_stat.st_mtime_ns
+            ):
+                return None
+
+        #sprawdzenie, czy JSON odpowiada dokładnie obrazom posiadanym przez użytkownika.
+        images = dataset_images(split)
+
+        if len(images) != image_count:
+            return None
+
+        expected = {
+            (item['label'], item['filename'])
+            for item in images
+        }
+        actual = {(item['label'], item['filename']) for item in saved}
+        if (
+            len(expected) != image_count
+            or len(actual) != image_count
+            or expected != actual
         ):
             return None
 
-        return data.get('images')
+        return saved
 
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
-
 
 def calculate_dataset_predictions(model_name, split):
     key = f'{model_name}_{split}'
@@ -176,25 +269,16 @@ def calculate_dataset_predictions(model_name, split):
                 tensors = []
 
                 for item in batch:
-                    file_path = (
-                        DATASET_ROOT / split /
-                        item['label'] / item['filename']
-                    )
+                    file_path = (DATASET_ROOT / item['source_split'] / item['label'] / item['filename'])
 
                     with Image.open(file_path) as image:
-                        tensors.append(
-                            transform(image.convert('RGB'))
-                        )
+                        tensors.append(transform(image.convert('RGB')))
 
                 inputs = torch.stack(tensors).to(device)
 
-                probabilities = torch.softmax(
-                    selected_model(inputs), dim=1
-                )
+                probabilities = torch.softmax(selected_model(inputs), dim=1)
 
-                values, indices = torch.topk(
-                    probabilities, k=3, dim=1
-                )
+                values, indices = torch.topk(probabilities, k=3, dim=1)
 
                 values = values.cpu().tolist()
                 indices = indices.cpu().tolist()
@@ -207,6 +291,7 @@ def calculate_dataset_predictions(model_name, split):
                     results.append({
                         'label': item['label'],
                         'filename': item['filename'],
+                        'source_split': item['source_split'],
                         'predicted': predicted,
                         'correct': predicted == item['label'],
                         'confidence': round(top_values[0] * 100, 2),
@@ -231,6 +316,11 @@ def calculate_dataset_predictions(model_name, split):
         output = {
             'model_mtime_ns': checkpoint_stat.st_mtime_ns,
             'model_size': checkpoint_stat.st_size,
+            'model_sha256': checkpoint_hash(
+                str(dataset_checkpoint(model_name)),
+                checkpoint_stat.st_mtime_ns,
+                checkpoint_stat.st_size
+            ),
             'image_count': len(images),
             'images': results
         }
@@ -251,9 +341,59 @@ def calculate_dataset_predictions(model_name, split):
             DATASET_JOBS[key]['status'] = 'error'
             DATASET_JOBS[key]['error'] = str(error)
 
+def ensure_dataset_predictions(model_name, split):
+    if split not in DATASET_EVAL_SPLITS:
+        return
+
+    if model_name not in available_models():
+        return
+
+    if not dataset_exists(split):
+        return
+
+    images = dataset_images(split)
+
+    if not images:
+        return
+
+    saved = read_dataset_predictions(
+        model_name,
+        split,
+        len(images)
+    )
+
+    if saved is not None:
+        return
+
+    key = f'{model_name}_{split}'
+
+    with DATASET_JOB_LOCK:
+        previous = DATASET_JOBS.get(key, {})
+
+        if previous.get('status') in ('running', 'error'):
+            return
+
+        if any(job.get('status') == 'running' for job in DATASET_JOBS.values()):
+            return
+
+        DATASET_JOBS[key] = {
+            'status': 'running',
+            'done': 0,
+            'total': len(images),
+            'error': ''
+        }
+
+    threading.Thread(target=calculate_dataset_predictions, args=(model_name, split), daemon=True).start()
 
 def dataset_filters():
-    model_name = request.args.get('model', ACTIVE_MODEL)
+    model_name = request.args.get(
+    'model',
+    ACTIVE_MODEL or (
+        available_models()[0]
+        if available_models()
+        else 'resnet50'
+    )
+)
     split = request.args.get('split', 'test')
     actual = request.args.get('actual', 'all')
     predicted = request.args.get('predicted', 'all')
@@ -261,7 +401,7 @@ def dataset_filters():
     search = request.args.get('search', '').strip()[:120]
 
     if (
-        model_name not in DATASET_MODELS
+        model_name not in available_models()
         or split not in DATASET_SPLITS
         or actual not in ('all', *CLASSES)
         or predicted not in ('all', *CLASSES)
@@ -310,9 +450,9 @@ def filtered_dataset(model_name, split, actual, predicted, status, search):
 def dataset_view():
     model_name, split, actual, predicted, status, search = dataset_filters()
 
-    total, filtered, has_predictions = filtered_dataset(
-        model_name, split, actual, predicted, status, search
-    )
+    ensure_dataset_predictions(model_name, split)
+
+    total, filtered, has_predictions = filtered_dataset(model_name, split, actual, predicted, status, search)
 
     key = f'{model_name}_{split}'
     with DATASET_JOB_LOCK:
@@ -342,7 +482,7 @@ def dataset_view():
         active_model=ACTIVE_MODEL,
         class_names=CLASS_NAMES_PL,
         classes=CLASSES,
-        models=DATASET_MODELS
+        models=available_models()
     )
 
 
@@ -379,59 +519,13 @@ def dataset_items():
         ]
     })
 
-
-@app.route('/dataset/calculate', methods=['POST'])
-def dataset_calculate():
-    model_name = request.form.get('model', '')
-    split = request.form.get('split', '')
-
-    if (
-        model_name not in DATASET_MODELS
-        or split not in DATASET_EVAL_SPLITS
-    ):
-        abort(400)
-
-    if not dataset_checkpoint(model_name).is_file():
-        abort(404, description='Brak checkpointu modelu.')
-
-    if not dataset_exists(split):
-        abort(404, description='Brak wybranego zbioru.')
-
-    key = f'{model_name}_{split}'
-
-    with DATASET_JOB_LOCK:
-        running = any(
-            item.get('status') == 'running'
-            for item in DATASET_JOBS.values()
-        )
-
-        if not running:
-            DATASET_JOBS[key] = {
-                'status': 'running',
-                'done': 0,
-                'total': 0,
-                'error': ''
-            }
-
-            worker = threading.Thread(
-                target=calculate_dataset_predictions,
-                args=(model_name, split),
-                daemon=True
-            )
-            worker.start()
-
-    return redirect(
-        url_for('dataset_view', model=model_name, split=split)
-    )
-
-
 @app.route('/dataset/progress')
 def dataset_progress():
     model_name = request.args.get('model', '')
     split = request.args.get('split', '')
 
     if (
-        model_name not in DATASET_MODELS
+        model_name not in available_models()
         or split not in DATASET_EVAL_SPLITS
     ):
         abort(400)
@@ -470,7 +564,9 @@ def home():
         if 'file' in request.files:
             file = request.files['file']
             if file.filename != '':
-                analysis_id = datetime.now().strftime('%Y%m%d%H%M%S%f') #nazwa pliku w historii analiz
+                if model is None:
+                    abort(503, description='Brak lokalnych wag modelu.')
+                analysis_id = datetime.now().strftime('%Y%m%d%H%M%S%f')
                 filename = analysis_id + '.jpg'
                 file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
 
@@ -570,7 +666,7 @@ def correct_label(analysis_id):
 def set_active_model():
     global ACTIVE_MODEL, model
     new_model = request.form['active_model']
-    if new_model in ['resnet18', 'resnet50', 'resnet152']:
+    if new_model in available_models():
         path = os.path.join(BASE_DIR, 'reports', new_model, f'best_{new_model}_wbc.pth')
         if not os.path.exists(path):
             return 'Najpierw wytrenuj i zapisz wybrany model.', 400
@@ -595,7 +691,15 @@ def read_json(path):
 
 @app.route('/developer')
 def developer():
-    selected_model = request.args.get('model', 'resnet50')
+    choices = available_models()
+
+    if not choices:
+        abort(404, description='Brak wytrenowanych modeli.')
+
+    selected_model = request.args.get('model', ACTIVE_MODEL or choices[0])
+
+    if selected_model not in choices:
+        abort(404)
     selected_class = request.args.get('cell', 'all')
     split = request.args.get('split', 'test')
     tab = request.args.get('tab', 'classes')
@@ -620,12 +724,10 @@ def developer():
     #wyniki obu sieci do porównania
     comparison = {}
 
-    for name in ['resnet50', 'resnet152', 'resnet18']:
-        comparison[name] = read_json(
-            os.path.join(BASE_DIR, 'reports', name, f'{split}_metrics.json')
-        )
+    for name in choices:
+        comparison[name] = read_json(os.path.join(BASE_DIR, 'reports', name, f'{split}_metrics.json'))
 
-    max_count = max(dataset['counts']['train'].values()) if dataset else 1
+    max_count = (max(dataset.get('counts', {}).get('train', {}).values(),default=1) if dataset else 1)
 
     #statystyki wybranej klasy
     selected_stats = None
@@ -670,18 +772,16 @@ def developer():
         selected_stats=selected_stats,
         confusion_row=confusion_row,
         classes=CLASSES,
-        class_names=CLASS_NAMES_PL
+        class_names=CLASS_NAMES_PL,
+        available_models=choices
     )
 
 #wykresy treningów
 @app.route('/reports/<model_name>/<filename>')
 def report_image(model_name, filename):
-    if model_name not in ['resnet50', 'resnet152', 'resnet18']:
-        return 'Nie znaleziono modelu', 404
-    return send_from_directory(
-        os.path.join(BASE_DIR, 'reports', model_name),
-        filename
-    )
+    if model_name not in available_models():
+        abort(404)
+    return send_from_directory(os.path.join(BASE_DIR, 'reports', model_name), filename)
 
 if __name__ == '__main__':
     app.run(debug=True)
