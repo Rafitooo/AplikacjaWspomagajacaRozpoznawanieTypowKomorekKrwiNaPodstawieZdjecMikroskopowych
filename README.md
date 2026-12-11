@@ -68,6 +68,8 @@ Widok służący do przeglądania zapisanych raportów treningu i ewaluacji. Dos
 - porównanie wyników wszystkich dostępnych modeli ResNet posiadających zapisane raporty ewaluacji;
 - filtrowanie wyników według klasy leukocytu oraz zbioru walidacyjnego lub testowego.
 
+Wyświetlanie rozkładu liczebności klas wymaga pliku `data/wbcbench/dataset_info.json`, generowanego automatycznie przez skrypt `src/dataset_download.py`.
+
 Listy wyboru modeli są tworzone automatycznie na podstawie zapisanych checkpointów i raportów testowych. Początkowo dostępne są trzy wytrenowane modele: ResNet18, ResNet50 i ResNet152.
 
 Po zakończeniu treningu kolejnego modelu, np. ResNet34 lub ResNet101, i zapisaniu wymaganych plików nowy model pojawia się w panelu Deweloper oraz może zostać wybrany do klasyfikacji obrazów w Laboratorium. Samo utworzenie pustego katalogu modelu nie powoduje dodania go do listy.
@@ -104,7 +106,7 @@ Rozpoznawane klasy:
 
 **Źródło danych:** [WBCBench2026 — strona projektu](https://xudong-ma.github.io/WBCBench2026-Robust-White-Blood-Cell-Classification/)
 
-Skrypt pobierający korzysta z repozytorium `Xin-Tian/wbcbench2026` w serwisie Hugging Face i wymaga odpowiednich uprawnień dostępu. Ze względu na rozmiar danych i warunki dostępu obrazy nie są dołączone do repozytorium projektu.
+Skrypt `src/dataset_download.py` pobiera dane z repozytorium `Xin-Tian/wbcbench2026` w serwisie Hugging Face i wymaga odpowiednich uprawnień dostępu. Ze względu na warunki dostępu oryginalne obrazy oraz ich metadane nie są dołączone do repozytorium projektu.
 
 ---
 
@@ -233,7 +235,7 @@ Uzyskane modele mają charakter eksperymentalny i nie są zwalidowane do samodzi
 
 - Python 3.11 (zalecana wersja 3.11.9);
 - biblioteki wymienione w `requirements.txt`;
-- wagi przynajmniej jednego wytrenowanego modelu ResNet;
+- wagi oraz raport testowy przynajmniej jednego wytrenowanego modelu ResNet;
 - przeglądarka internetowa;
 - Git i Git LFS w przypadku klonowania repozytorium.
 
@@ -329,16 +331,32 @@ Domyślnie aktywnym modelem jest ResNet50, jeśli jego wagi są dostępne. W prz
 
 Aby korzystać z Przeglądu zbioru, należy posiadać lokalnie przygotowaną kopię WBCBench2026 w katalogu `data/wbcbench/`.
 
-Aplikacja wykorzystuje dotychczasowy podział na `phase1_train`, `phase2_train`, `val` i `test`. Podczas treningu łączone są oba podzbiory treningowe.
+Repozytorium nie zawiera oryginalnych obrazów WBCBench2026 ani ich metadanych. Każdy użytkownik musi uzyskać własny dostęp do zbioru zgodnie z zasadami jego autorów.
 
-Repozytorium nie zawiera oryginalnych obrazów WBCBench2026. Każdy użytkownik musi uzyskać własny dostęp do zbioru zgodnie z zasadami jego autorów.
+Aby pobrać i przygotować zbiór danych:
+
+1. Uzyskaj dostęp do zbioru [WBCBench2026 na Hugging Face](https://huggingface.co/datasets/Xin-Tian/wbcbench2026).
+2. Wygeneruj token z uprawnieniami do odczytu w [ustawieniach Hugging Face](https://huggingface.co/settings/tokens).
+3. Po zainstalowaniu wymaganych bibliotek uruchom skrypt z głównego katalogu projektu:
+
+   ```powershell
+   .\.venv\Scripts\python.exe .\src\dataset_download.py
+   ```
+
+4. W przypadku braku zapisanego tokenu skrypt poprosi o zalogowanie się do platformy Hugging Face.
+
+Skrypt automatycznie pobiera obrazy w konfiguracji `pristine` i zapisuje je w katalogu `data/wbcbench/`, zachowując podział na `phase1_train`, `phase2_train`, `val` i `test` oraz podkatalogi klas. Podczas treningu łączone są oba podzbiory treningowe.
+
+Skrypt sprawdza również rozłączność pacjentów pomiędzy podzbiorami oraz generuje pliki `dataset_info.json` i `image_metadata.csv`, wykorzystywane odpowiednio w panelu Deweloper i podczas treningu modeli.
+
+Przed uruchomieniem skryptu należy upewnić się, że katalogi `data/wbcbench/` oraz `data/wbcbench_in_progress/` nie istnieją. Zabezpieczenie to zapobiega nadpisaniu wcześniej pobranych danych.
 
 ### Uruchomienie treningu
 
 Aby ponownie przeprowadzić trening lub wytrenować dodatkowy model:
 
 1. Uzyskaj dostęp do zbioru WBCBench2026.
-2. Umieść obrazy w katalogu `data/wbcbench/`, zachowując podział na `phase1_train`, `phase2_train`, `val` i `test` oraz podkatalogi odpowiadające klasom komórek.
+2. Pobierz i przygotuj zbiór danych za pomocą skryptu `src/dataset_download.py`, zgodnie z instrukcją w sekcji [Wykorzystanie zbioru WBCBench2026](#wykorzystanie-zbioru-wbcbench2026). Jeżeli dane zostały już przygotowane, pomiń ten krok.
 3. Otwórz notatnik `src/training.ipynb`.
 4. Ustaw parametr `MODEL_NAME`, wybierając jedną z obsługiwanych architektur: `resnet18`, `resnet34`, `resnet50`, `resnet101` lub `resnet152`.
 5. Uruchom wszystkie komórki notatnika, obejmujące trening, walidację, test i zapisywanie wyników.
@@ -355,18 +373,18 @@ Po zakończeniu treningu i zapisaniu plików wag oraz raportu testowego nowy mod
 
 ```text
 .
-├── data/
-│   └── wbcbench/
-│       ├── phase1_train/              # Pierwsza faza danych treningowych
-│       ├── phase2_train/              # Druga faza danych treningowych
-│       ├── val/                       # Walidacja (phase2_eval)
-│       ├── test/                      # Test końcowy (phase2_test)
+├── data/                             # Katalog tworzony podczas pobierania danych
+│   └── wbcbench/                     # Lokalny zbiór, niedołączony do repozytorium
+│       ├── phase1_train/             # Pierwsza faza danych treningowych
+│       ├── phase2_train/             # Druga faza danych treningowych
+│       ├── val/                      # Walidacja (phase2_eval)
+│       ├── test/                     # Test końcowy (phase2_test)
 │       ├── dataset_info.json         # Informacje o zbiorze i liczebnościach klas
 │       └── image_metadata.csv        # Metadane obrazów, w tym patient_hash
 │
 ├── src/
 │   ├── app.py                        # Serwer Flask i obsługa klasyfikacji
-│   │
+│   ├── dataset_download.py           # Pobieranie i przygotowanie zbioru danych
 │   ├── training.ipynb                # Trening i ewaluacja modeli
 │   ├── history.json                  # Historia przeprowadzonych analiz
 │   ├── model_settings.json           # Ustawienia aktywnego modelu
@@ -402,7 +420,6 @@ Po zakończeniu treningu i zapisaniu plików wag oraz raportu testowego nowy mod
 │   ├── interfejs_deweloper_porownanie.png
 │   └── interfejs_deweloper_rozklad_klas.png
 │
-├── thesis/                            # Materiały pracy inżynierskiej
 ├── .gitignore                         # Pliki wykluczone z repozytorium
 ├── .gitattributes                     # Konfiguracja Git LFS
 ├── README.md                          # Dokumentacja projektu
@@ -435,6 +452,7 @@ src/reports/resnet50/
 | Deep Learning | PyTorch, Torchvision |
 | Architektury sieci | ResNet18, ResNet50, ResNet152 (wytrenowane i ocenione); dodatkowo obsługiwane ResNet34 i ResNet101 |
 | Przetwarzanie obrazów | Pillow, torchvision.transforms |
+| Pobieranie danych | Hugging Face Datasets, huggingface_hub |
 | Analiza danych | NumPy, scikit-learn |
 | Wizualizacja | Matplotlib, Seaborn |
 | Frontend | HTML5, CSS3, JavaScript |
